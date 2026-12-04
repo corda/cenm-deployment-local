@@ -40,7 +40,8 @@ class DeploymentManager:
         self.logger.info("Waiting for the gateway on port 8089 before running setupAuth.sh")
         self.sysi.wait_for_host_on_port(8089, "127.0.0.1")
         self.logger.info("Running initial setupAuth.sh")
-        self.sysi.run("(cd cenm-auth/setup-auth && bash setupAuth.sh)")
+        if self.sysi.run_get_exit_code("(cd cenm-auth/setup-auth && bash setupAuth.sh)") != 0:
+            self.logger.error("setupAuth.sh failed: CENM users, groups and roles were not created, so only admin can log in")
 
         cenm_tool = CenmTool(self.versions['NMS_VISUAL_VERSION'])
 
