@@ -34,6 +34,11 @@ class DeploymentManager:
         return glob.glob(f'cenm-nmap/nodeInfo-*') and glob.glob(f'cenm-notary/nodeInfo*')
     
     def _setup_auth(self):
+        # setupAuth.sh creates the users/groups/roles through the gateway and does not retry,
+        # so on a slow host (e.g. a 1-CPU CI pod) it can run before the gateway is listening
+        # and silently create nothing, leaving every non-admin login failing.
+        self.logger.info("Waiting for the gateway on port 8089 before running setupAuth.sh")
+        self.sysi.wait_for_host_on_port(8089, "127.0.0.1")
         self.logger.info("Running initial setupAuth.sh")
         self.sysi.run("(cd cenm-auth/setup-auth && bash setupAuth.sh)")
 
