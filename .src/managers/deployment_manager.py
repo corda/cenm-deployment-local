@@ -34,8 +34,11 @@ class DeploymentManager:
         return glob.glob(f'cenm-nmap/nodeInfo-*') and glob.glob(f'cenm-notary/nodeInfo*')
     
     def _setup_auth(self):
+        # The gateway may still be starting here (slow hosts, e.g. the 1-CPU CI pod); setupAuth.sh
+        # retries the admin login for up to 5 minutes and exits non-zero if it never succeeds.
         self.logger.info("Running initial setupAuth.sh")
-        self.sysi.run("(cd cenm-auth/setup-auth && bash setupAuth.sh)")
+        if self.sysi.run_get_exit_code("(cd cenm-auth/setup-auth && bash setupAuth.sh)") != 0:
+            self.logger.error("setupAuth.sh failed: CENM users, groups and roles were not created, so only admin can log in")
 
         cenm_tool = CenmTool(self.versions['NMS_VISUAL_VERSION'])
 

@@ -1,7 +1,24 @@
 # log in and cache access token
-TOKEN_RESPONSE="$(curl -X POST --data "grant_type=password" --data "username=admin" \
-    --data "password=p4ssWord" http://127.0.0.1:8089/api/v1/authentication/authenticate --raw | sed -n 2p)"
-ACCESS_TOKEN="$(echo ${TOKEN_RESPONSE} | jq -r '.access_token')"
+# The gateway can take a while to accept logins on a slow host, so retry instead of carrying on with
+# an empty token (which silently skips creating every user, group and role below).
+TOKEN_ATTEMPTS=${SETUP_AUTH_TOKEN_ATTEMPTS:-60}
+TOKEN_RETRY_SECONDS=${SETUP_AUTH_TOKEN_RETRY_SECONDS:-5}
+ACCESS_TOKEN=""
+for attempt in $(seq 1 "${TOKEN_ATTEMPTS}"); do
+    TOKEN_RESPONSE="$(curl -s -X POST --data "grant_type=password" --data "username=admin" \
+        --data "password=p4ssWord" http://127.0.0.1:8089/api/v1/authentication/authenticate --raw | sed -n 2p)"
+    ACCESS_TOKEN="$(echo ${TOKEN_RESPONSE} | jq -r '.access_token' 2>/dev/null)"
+    if [ -n "${ACCESS_TOKEN}" ] && [ "${ACCESS_TOKEN}" != "null" ]; then
+        break
+    fi
+    ACCESS_TOKEN=""
+    echo "Could not get an admin access token from the gateway (attempt ${attempt}/${TOKEN_ATTEMPTS}), retrying in ${TOKEN_RETRY_SECONDS}s"
+    sleep "${TOKEN_RETRY_SECONDS}"
+done
+if [ -z "${ACCESS_TOKEN}" ]; then
+    echo "ERROR: no admin access token from http://127.0.0.1:8089 after ${TOKEN_ATTEMPTS} attempts; users, groups and roles were NOT created" >&2
+    exit 1
+fi
 echo "access-token=${ACCESS_TOKEN}"
 
 echo
